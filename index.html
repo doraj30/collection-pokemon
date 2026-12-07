@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ma Collection Pokémon</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%23ee1515'/><circle cx='50' cy='50' r='30' fill='white'/><circle cx='50' cy='50' r='22' fill='%23222'/></svg>" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="pokeball"></span>
+      <h1>Ma Collection Pokémon</h1>
+    </div>
+    <nav class="tabs" id="tabs">
+      <button class="tab active" data-tab="dashboard">📊 Tableau de bord</button>
+      <button class="tab" data-tab="collection">🃏 Ma collection <span id="tab-count" class="count-badge"></span></button>
+      <button class="tab" data-tab="addcard">➕ Ajouter une carte</button>
+      <button class="tab" data-tab="sealed">📦 Produit scellé</button>
+    </nav>
+  </header>
+
+  <main>
+    <section id="dashboard" class="panel active">
+      <div class="stats-grid">
+        <div class="stat-card">
+          <div class="stat-label">Valeur totale estimée</div>
+          <div class="stat-value" id="stat-total">—</div>
+          <div class="stat-sub" id="stat-total-sub"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Total investi</div>
+          <div class="stat-value" id="stat-invested">—</div>
+          <div class="stat-sub" id="stat-invested-sub"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Plus / moins-value</div>
+          <div class="stat-value" id="stat-pl">—</div>
+          <div class="stat-sub" id="stat-pl-sub"></div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Collection</div>
+          <div class="stat-value" id="stat-count">—</div>
+          <div class="stat-sub" id="stat-count-sub"></div>
+        </div>
+      </div>
+      <div class="dash-actions">
+        <button id="refresh-all" class="btn btn-primary">🔄 Actualiser tous les prix</button>
+        <button id="export-btn" class="btn">⬇️ Exporter (JSON)</button>
+        <label class="btn" for="import-file">⬆️ Importer (JSON)</label>
+        <input type="file" id="import-file" accept="application/json" hidden />
+      </div>
+      <h2>Top objets les plus valorisés</h2>
+      <div id="top-items" class="top-list"></div>
+    </section>
+
+    <section id="collection" class="panel">
+      <div class="toolbar">
+        <input type="text" id="filter-text" placeholder="Filtrer par nom, set, numéro…" />
+        <select id="filter-kind">
+          <option value="all">Tout</option>
+          <option value="card">Cartes à l'unité</option>
+          <option value="sealed">Produits scellés</option>
+        </select>
+      </div>
+      <div id="items-grid" class="items-grid"></div>
+    </section>
+
+    <section id="addcard" class="panel">
+      <div class="search-box">
+        <h2>Rechercher une carte</h2>
+        <p class="hint">Tape le nom de la carte (ex. <em>Pikachu</em>, <em>Charizard</em>, <em>Dracaufeu</em>). Les prix Cardmarket / TCGPlayer sont récupérés automatiquement. Si aucun résultat, essaie le nom anglais de la carte.</p>
+        <form id="search-form">
+          <input type="text" id="search-input" placeholder="Nom de la carte…" required />
+          <button type="submit" class="btn btn-primary">Rechercher</button>
+        </form>
+      </div>
+      <div id="search-status" class="hint"></div>
+      <div id="results-grid" class="items-grid"></div>
+    </section>
+
+    <section id="sealed" class="panel">
+      <div class="form-card">
+        <h2>Ajouter un produit scellé</h2>
+        <p class="hint">Booster, ETB, Booster Box, Tin… Les produits scellés n'ont pas de base de prix automatique : saisis le prix marché que tu observes (eBay, Vinted, Cardmarket), tu pourras en ajouter d'autres ensuite.</p>
+        <form id="sealed-form">
+          <div class="field-row">
+            <label>Nom du produit
+              <input type="text" id="sealed-name" placeholder="Ex. ETB Écarate et Violet — Évolution à Paldea" required />
+            </label>
+            <label>Type
+              <select id="sealed-type"></select>
+            </label>
+          </div>
+          <div class="field-row">
+            <label>Quantité
+              <input type="number" id="sealed-qty" value="1" min="1" step="1" />
+            </label>
+            <label>Prix d'achat (€)
+              <input type="number" id="sealed-buy" min="0" step="0.01" placeholder="Laisser vide si inconnu" />
+            </label>
+            <label>Date d'achat
+              <input type="date" id="sealed-date" />
+            </label>
+          </div>
+          <div class="field-row">
+            <label>Prix marché actuel (€) — optionnel
+              <input type="number" id="sealed-market" min="0" step="0.01" placeholder="Ex. 54.90" />
+            </label>
+            <label>Source du prix marché
+              <select id="sealed-market-source">
+                <option value="eBay">eBay</option>
+                <option value="Vinted">Vinted</option>
+                <option value="Cardmarket">Cardmarket</option>
+              </select>
+            </label>
+          </div>
+          <button type="submit" class="btn btn-primary">Ajouter à ma collection</button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <div id="modal-overlay" class="modal-overlay hidden">
+    <div class="modal">
+      <div class="modal-header">
+        <h2 id="modal-title">Modifier l'objet</h2>
+        <button id="modal-close" class="btn btn-icon">✕</button>
+      </div>
+      <div class="modal-body">
+        <div id="modal-item-header" class="modal-item-header"></div>
+        <form id="modal-form">
+          <div class="field-row">
+            <label>Quantité
+              <input type="number" id="m-qty" min="1" step="1" />
+            </label>
+            <label id="m-condition-wrap">État
+              <select id="m-condition"></select>
+            </label>
+          </div>
+          <div class="field-row">
+            <label>Prix d'achat (€, à l'unité)
+              <input type="number" id="m-buy" min="0" step="0.01" placeholder="Vide si inconnu" />
+            </label>
+            <label>Date d'achat
+              <input type="date" id="m-date" />
+            </label>
+          </div>
+          <div id="m-auto-block" class="auto-block">
+            <label class="checkbox-label">
+              <input type="checkbox" id="m-include-auto" />
+              <span>Inclure le prix automatique dans la moyenne</span>
+            </label>
+            <div id="m-auto-info" class="hint"></div>
+            <button type="button" id="m-refresh-auto" class="btn btn-small">🔄 Actualiser ce prix</button>
+          </div>
+
+          <h3>Mes prix observés (ventes)</h3>
+          <p class="hint">Ajoute les prix de vente réels que tu vois sur eBay, Vinted ou Cardmarket. La moyenne des prix de vente combine toutes ces sources.</p>
+          <table class="prices-table">
+            <thead>
+              <tr><th>Source</th><th>Prix (€)</th><th>Libellé (optionnel)</th><th></th></tr>
+            </thead>
+            <tbody id="m-prices-body"></tbody>
+          </table>
+          <button type="button" id="m-add-price" class="btn btn-small">➕ Ajouter un prix observé</button>
+
+          <div class="modal-summary" id="m-summary"></div>
+
+          <div class="modal-actions">
+            <button type="button" id="m-delete" class="btn btn-danger">🗑️ Supprimer de la collection</button>
+            <button type="submit" class="btn btn-primary">💾 Enregistrer</button>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
