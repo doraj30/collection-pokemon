@@ -1,5 +1,7 @@
 const STORAGE_KEY = 'poke-collection-v1';
 const API_BASE = 'https://api.pokemontcg.io/v2';
+const PROXY_BASE = 'https://api.allorigins.win/raw?url=';
+const FETCH_TIMEOUT = 15000;
 const API_SELECT = 'id,name,set,number,rarity,images,cardmarket,tcgplayer';
 const SOURCES = ['eBay', 'Vinted', 'Cardmarket'];
 const CONDITIONS = ['Neuve (Mint)', 'Excellent', 'Bon état', 'Correct', 'Abîmé'];
@@ -48,6 +50,30 @@ function eur(n) {
 
 function esc(s) {
   return String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+async function apiFetch(path) {
+  const url = `${API_BASE}${path}`;
+  const options = { signal: typeof AbortSignal !== 'undefined' && AbortSignal.timeout ? AbortSignal.timeout(FETCH_TIMEOUT) : undefined };
+  try {
+    const res = await fetch(url, options);
+    if (res.status === 429) throw new Error('ratelimit');
+    if (!res.ok) throw new Error('http-' + res.status);
+    return await res.json();
+  } catch (e) {
+    if (e && e.message === 'ratelimit') throw e;
+    if (location.protocol === 'file:') throw new Error('file-protocol');
+    const proxied = await fetch(PROXY_BASE + encodeURIComponent(url), { signal: options.signal });
+    if (!proxied.ok) throw new Error('proxy-' + proxied.status);
+    return await proxied.json();
+  }
+}
+
+function apiErrorMessage(e) {
+  if (e && e.message === 'ratelimit') return 'Limite d’appels à l’API gratuite atteinte : réessaie dans quelques minutes.';
+  if (e && e.message === 'file-protocol') return 'Tu as ouvert le fichier en double-cliquant dessus : le navigateur bloque alors les appels aux API. Ouvre le site en ligne (https://doraj30.github.io/collection-pokemon/) ou passe par un petit serveur local.';
+  if (navigator.onLine === false) return 'Tu n’as pas de connexion Internet : reconnecte-toi puis réessaie.';
+  return 'Erreur réseau : impossible de joindre l’API Pokémon TCG. Vérifie ta connexion puis réessaie.';
 }
 
 function toast(msg) {
@@ -253,18 +279,16 @@ async function doSearch(query) {
   status.textContent = 'Recherche en cours…';
   let data = [];
   try {
-    const url1 = `${API_BASE}/cards?q=${encodeURIComponent(`name:"${query}"`)}&pageSize=24&orderBy=name&select=${API_SELECT}`;
-    let res = await fetch(url1);
-    let json = await res.json();
+    const path1 = `/cards?q=${encodeURIComponent(`name:"${query}"`)}&pageSize=24&orderBy=name&select=${API_SELECT}`;
+    let json = await apiFetch(path1);
     data = json.data || [];
     if (!data.length) {
-      const url2 = `${API_BASE}/cards?q=${encodeURIComponent(query)}&pageSize=24&select=${API_SELECT}`;
-      res = await fetch(url2);
-      json = await res.json();
+      const path2 = `/cards?q=${encodeURIComponent(query)}&pageSize=24&select=${API_SELECT}`;
+      json = await apiFetch(path2);
       data = json.data || [];
     }
   } catch (e) {
-    status.textContent = 'Erreur réseau : impossible de joindre l\u2019API Pokémon TCG. Vérifie ta connexion.';
+    status.textContent = apiErrorMessage(e);
     return;
   }
   searchResults = data;
@@ -301,8 +325,7 @@ async function refreshItemAutoPrice(id) {
   const item = state.items.find((i) => i.id === id);
   if (!item || item.kind !== 'card') return;
   try {
-    const res = await fetch(`${API_BASE}/cards/${item.cardId}?select=${API_SELECT}`);
-    const json = await res.json();
+    const json = await apiFetch(`/cards/${item.cardId}?select=${API_SELECT}`);
     if (!json.data) throw new Error('not found');
     Object.assign(item, autoPriceFromCard(json.data));
     renderAll();
